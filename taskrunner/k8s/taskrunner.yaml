@@ -16,6 +16,8 @@ spec:
       containers:
         - name: taskrunner
           image: taskrunner:latest
+          # use the locally built image; ":latest" would otherwise always be pulled
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
           env:

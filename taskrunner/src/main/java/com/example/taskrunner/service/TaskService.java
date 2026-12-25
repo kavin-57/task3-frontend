@@ -40,8 +40,11 @@ public class TaskService {
      * a task from discarding history it never touched.
      */
     public Task save(Task t) {
-        repo.findById(t.getId())
-                .ifPresent(existing -> t.setTaskExecutions(existing.getTaskExecutions()));
+        // a new task may arrive without an id; findById(null) would throw
+        if (t.getId() != null) {
+            repo.findById(t.getId())
+                    .ifPresent(existing -> t.setTaskExecutions(existing.getTaskExecutions()));
+        }
         return repo.save(t);
     }
 
@@ -62,7 +65,10 @@ public class TaskService {
         TaskExecution exec = new TaskExecution();
         exec.setStartTime(new Date());
 
-        String podName = "task-run-" + taskId + "-" + System.currentTimeMillis();
+        // task ids are free text, but pod names and label values are not
+        String safeId = taskId.toLowerCase().replaceAll("[^a-z0-9]", "-");
+        safeId = safeId.substring(0, Math.min(safeId.length(), 30));
+        String podName = "task-run-" + safeId + "-" + System.currentTimeMillis();
         String namespace = System.getenv().getOrDefault("K8S_NAMESPACE", "default");
         String command = task.getCommand();
 
@@ -71,10 +77,11 @@ public class TaskService {
                     .withNewMetadata()
                     .withName(podName)
                     .addToLabels("app", "task-runner-exec")
-                    .addToLabels("taskId", task.getId())
+                    .addToLabels("taskId", "id-" + safeId + "-x")
                     .endMetadata()
                     .withNewSpec()
                     .withRestartPolicy("Never")
+                    .withActiveDeadlineSeconds(POD_RUN_TIMEOUT_MS / 1000)
                     // the command has no business calling the Kubernetes API
                     .withAutomountServiceAccountToken(false)
                     .addNewContainer()
