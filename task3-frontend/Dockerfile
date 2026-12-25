@@ -5,7 +5,11 @@ WORKDIR /app
 
 # Copy package files
 COPY package*.json ./
-RUN npm ci --only=production
+# Note: this project's package.json puts every dependency (including
+# react-scripts, typescript, and the testing libraries needed just to build)
+# under "dependencies" rather than "devDependencies", so `npm ci --only=production`
+# would not actually skip anything -- it just misleadingly implied it did.
+RUN npm ci
 
 # Copy source code
 COPY . .

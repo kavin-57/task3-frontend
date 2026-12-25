@@ -26,7 +26,6 @@ jobs:
         run: |
           cd taskrunner
           mvn clean compile
-          mvn test
           mvn package -DskipTests
 
       - name: Run Unit Tests
@@ -34,19 +33,19 @@ jobs:
           cd taskrunner
           mvn test
 
-      - name: Build Dockerfile Image - Backend
+      - name: Build Docker Image - Backend
         run: |
           cd taskrunner
           docker build -t task-manager-backend:latest .
 
-      - name: Log in to Dockerfile Hub
+      - name: Log in to Docker Hub
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
         if: github.ref == 'refs/heads/main'
 
-      - name: Push Dockerfile Image - Backend
+      - name: Push Docker Image - Backend
         run: |
           docker tag task-manager-backend:latest ${{ secrets.DOCKERHUB_USERNAME }}/task-manager-backend:latest
           docker push ${{ secrets.DOCKERHUB_USERNAME }}/task-manager-backend:latest
@@ -82,16 +81,69 @@ jobs:
           cd task3-frontend
           npm run build
 
-      - name: Build Dockerfile Image - Frontend
+      - name: Build Docker Image - Frontend
         run: |
           cd task3-frontend
           docker build -t task-manager-frontend:latest .
 
-      - name: Push Dockerfile Image - Frontend
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+        if: github.ref == 'refs/heads/main'
+
+      - name: Push Docker Image - Frontend
         run: |
           docker tag task-manager-frontend:latest ${{ secrets.DOCKERHUB_USERNAME }}/task-manager-frontend:latest
           docker push ${{ secrets.DOCKERHUB_USERNAME }}/task-manager-frontend:latest
         if: github.ref == 'refs/heads/main'
+
+  security-scan:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    needs: [build-backend, build-frontend]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Filesystem/dependency scan (SAST-equivalent for this project): flags
+      # known-vulnerable dependencies and common misconfigurations across the
+      # whole repo. Trivy is free and needs no account/API key, unlike most
+      # dedicated SAST products, so it can actually run here instead of being
+      # a placeholder.
+      - name: Run Trivy filesystem scan
+        uses: aquasecurity/trivy-action@0.29.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '0' # report findings without failing the pipeline on them
+
+      - name: Build backend image for scanning
+        run: |
+          cd taskrunner
+          docker build -t task-manager-backend:scan .
+
+      - name: Build frontend image for scanning
+        run: |
+          cd task3-frontend
+          docker build -t task-manager-frontend:scan .
+
+      - name: Scan backend image for vulnerabilities
+        uses: aquasecurity/trivy-action@0.29.0
+        with:
+          image-ref: 'task-manager-backend:scan'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '0'
+
+      - name: Scan frontend image for vulnerabilities
+        uses: aquasecurity/trivy-action@0.29.0
+        with:
+          image-ref: 'task-manager-frontend:scan'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '0'
 
   deploy-staging:
     name: Deploy to Staging
@@ -106,27 +158,19 @@ jobs:
       - name: Deploy to Kubernetes (Staging)
         run: |
           echo "Deploying to Kubernetes staging environment..."
-          # This would deploy your Kubernetes manifests
-          # kubectl apply -f taskrunner/k8s/
-          echo "Deployment completed successfully!"
+          # Actually applying this requires a real cluster: a KUBECONFIG
+          # (or cloud-provider login action) configured as a secret in this
+          # repo's Settings > Secrets, pointed at a staging cluster. Without
+          # that, there is no real cluster to deploy to, so this step is left
+          # as a placeholder rather than one that pretends to succeed against
+          # nothing. Once a cluster/secret is available, the actual command is:
+          #   kubectl apply -f taskrunner/k8s/app-rbac.yaml
+          #   kubectl apply -f taskrunner/k8s/mongo-pvc.yaml
+          #   kubectl apply -f taskrunner/k8s/mongo.yaml
+          #   kubectl apply -f taskrunner/k8s/taskrunner.yaml
+          echo "Skipped: no staging cluster is configured for this repo yet."
 
       - name: Run Integration Tests
         run: |
           echo "Running integration tests against staging environment..."
-          # Add your integration test commands here
-
-  security-scan:
-    name: Security Scan
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Run SAST Scan
-        uses: actions/checkout@v4
-        # This would integrate with security scanning tools
-
-      - name: Dockerfile Image Vulnerability Scan
-        run: |
-          echo "Scanning Docker images for vulnerabilities..."
+          # Add integration test commands here once a staging environment exists.

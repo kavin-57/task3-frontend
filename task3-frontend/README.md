@@ -1,46 +1,67 @@
-# Getting Started with Create React App
+# task3-frontend
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+A React + TypeScript UI (Ant Design) for the [`taskrunner`](../taskrunner)
+backend: create tasks, run them, and browse each task's execution history.
 
-## Available Scripts
+> This file previously contained the unedited Create React App boilerplate
+> README. See the [top-level README](../README.md) for how this fits with
+> the rest of the project.
 
-In the project directory, you can run:
+## Features
 
-### `npm start`
+- Create, edit, and delete tasks (id, name, owner, shell command)
+- Run a task and see its result reflected in the list
+- Search tasks by name
+- View a task's full execution history (start/end time, duration, output) in
+  a timeline, with success/failure highlighted
+- Once a task has been created, its ID can no longer be edited from the form
+  -- changing it would otherwise create a brand-new task server-side rather
+  than renaming the existing one, silently leaving a duplicate behind
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+## Running locally
 
-The page will reload if you make edits.\
-You will also see any lint errors in the console.
+Against a backend already running on `http://localhost:8080` (see the
+[backend README](../taskrunner/README.md)):
+```bash
+npm install
+npm start
+```
+Opens on http://localhost:3000. `.env.development` points the dev server
+directly at `http://localhost:8080/api`.
 
-### `npm test`
+### Configuring the API URL
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+`src/services/api.ts` defaults to the relative path `/api`, which only
+resolves correctly when something in front of it (the nginx container built
+by this folder's `Dockerfile`, via `nginx.conf`'s `/api` proxy) forwards it to
+the backend -- that's the case for the Docker/Kubernetes deployments, but not
+for `npm start`'s dev server, which doesn't proxy anything on its own. Set
+`REACT_APP_API_BASE_URL` to override it (`.env.development` already does this
+for local dev; see [Create React App's env docs](https://create-react-app.dev/docs/adding-custom-environment-variables/)
+for other environments).
 
-### `npm run build`
+## Scripts
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+| Command | Description |
+|---|---|
+| `npm start` | Runs the dev server at http://localhost:3000 |
+| `npm run build` | Production build, output to `build/` |
+| `npm test` | Runs the test suite once (add `-- --watchAll=false` to not watch) |
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+## Docker
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+```bash
+docker build -t task-manager-frontend .
+docker run -p 3000:80 task-manager-frontend
+```
+Builds the production bundle and serves it via nginx, which also reverse
+proxies `/api/*` to a `backend` host on port 8080 (see `nginx.conf`) -- this
+is why the full-stack `docker-compose.yml` names the backend service
+`backend`, and why this image alone, run standalone, can serve the UI but
+can't reach a backend unless something named `backend` is reachable from it.
 
-### `npm run eject`
+## Screenshots
 
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
-
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
-
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
+None are committed for this part yet -- see
+[`taskrunner/screenshots/`](../taskrunner/screenshots/) for the backend/infra
+side.

@@ -1,10 +1,7 @@
 import React from 'react';
-import { Modal, Timeline, Tag, Space, Typography } from 'antd';
+import { Modal, Timeline, Tag, Space } from 'antd';
 import { CheckCircleOutlined, CloseCircleOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import { TaskExecution } from '../types/Task';
-
-// Remove the unused Text import - delete this line:
-// const { Text } = Typography;
 
 interface ExecutionHistoryProps {
     visible: boolean;

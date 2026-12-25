@@ -1,0 +1,46 @@
+# Full-stack local dev: mongo + backend + frontend, all built from source.
+#
+# This replaces taskrunner/docker-compose.ci.yml, which had the same intent
+# but was placed inside taskrunner/ while its `build:` paths ("./taskrunner",
+# "./task3-frontend") assumed it lived at the repo root -- so neither path
+# actually resolved to a real directory from where the file sat, and its
+# backend's Mongo URI omitted the admin/password credentials the mongo
+# container (started with MONGO_INITDB_ROOT_USERNAME/PASSWORD) actually
+# requires. Run this from the repo root:
+#   docker compose up --build
+#
+# For backend-only local development (e.g. while running `npm start` for the
+# frontend separately), use taskrunner/docker-compose.yml instead.
+version: '3.8'
+services:
+  mongodb:
+    image: mongo:5.0
+    container_name: task-manager-mongo
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+
+  backend:
+    build: ./taskrunner
+    container_name: task-manager-backend
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://admin:password@mongodb:27017/taskdb?authSource=admin
+    ports:
+      - "8080:8080"
+    depends_on:
+      - mongodb
+
+  frontend:
+    build: ./task3-frontend
+    container_name: task-manager-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  mongodb_data:

@@ -40,8 +40,9 @@ public class TaskController {
      */
     @PutMapping
     public ResponseEntity<?> putTask(@RequestBody @Valid Task task) {
-        if (!CommandValidator.isSafe(task.getCommand())) {
-            return ResponseEntity.badRequest().body("Unsafe command");
+        String violation = CommandValidator.getViolation(task.getCommand());
+        if (violation != null) {
+            return ResponseEntity.badRequest().body(violation);
         }
         Task saved = service.save(task);
         return ResponseEntity.ok(saved);

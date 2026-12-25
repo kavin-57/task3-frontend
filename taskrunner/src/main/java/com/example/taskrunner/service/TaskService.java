@@ -10,8 +10,6 @@ import io.fabric8.kubernetes.client.DefaultKubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import org.springframework.stereotype.Service;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
@@ -33,7 +31,19 @@ public class TaskService {
 
     public Optional<Task> getById(String id) { return repo.findById(id); }
 
-    public Task save(Task t) { return repo.save(t); }
+    /**
+     * Create or update a task. When updating an existing task, the incoming
+     * request body never carries taskExecutions (the frontend only submits
+     * id/name/owner/command), so a blind repo.save(task) would overwrite the
+     * stored document and wipe out its whole execution history every time the
+     * task is edited. Carrying the existing executions forward keeps editing
+     * a task from discarding history it never touched.
+     */
+    public Task save(Task t) {
+        repo.findById(t.getId())
+                .ifPresent(existing -> t.setTaskExecutions(existing.getTaskExecutions()));
+        return repo.save(t);
+    }
 
     public void delete(String id) { repo.deleteById(id); }
 
@@ -77,7 +87,6 @@ public class TaskService {
 
             Instant start = Instant.now();
             String podPhase = "Unknown";
-            boolean finished = false;
 
             while (Duration.between(start, Instant.now()).toMillis() < POD_RUN_TIMEOUT_MS) {
                 Pod p = client.pods().inNamespace(namespace).withName(podName).get();
@@ -88,7 +97,6 @@ public class TaskService {
                 if (p.getStatus() != null && p.getStatus().getPhase() != null) {
                     podPhase = p.getStatus().getPhase();
                     if ("Succeeded".equalsIgnoreCase(podPhase) || "Failed".equalsIgnoreCase(podPhase)) {
-                        finished = true;
                         break;
                     }
                 }
@@ -110,15 +118,17 @@ public class TaskService {
                 client.pods().inNamespace(namespace).withName(podName).delete();
             } catch (Exception ignored) {}
 
-            // persist
-            task.getTaskExecutions().add(exec);
-            repo.save(task);
+            // persist -- re-fetch first in case the task was edited while the pod was running
+            Task current = repo.findById(taskId).orElse(task);
+            current.addExecution(exec);
+            repo.save(current);
             return exec;
         } catch (Exception e) {
             exec.setEndTime(new Date());
             exec.setOutput("Execution failed: " + e.getMessage());
-            task.getTaskExecutions().add(exec);
-            repo.save(task);
+            Task current = repo.findById(taskId).orElse(task);
+            current.addExecution(exec);
+            repo.save(current);
             throw e;
         }
     }

@@ -18,6 +18,8 @@ target/
 *.ear
 *.zip
 *.tar.gz
+mvn-debug.txt
+hs_err_pid*.log
 
 # Build outputs
 dist/

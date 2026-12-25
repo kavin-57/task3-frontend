@@ -13,6 +13,7 @@ interface TaskFormProps {
 const TaskForm: React.FC<TaskFormProps> = ({ visible, onCancel, onSuccess, task }) => {
     const [form] = Form.useForm();
     const [loading, setLoading] = React.useState(false);
+    const isEditing = Boolean(task);
 
     React.useEffect(() => {
         if (task) {
@@ -25,7 +26,14 @@ const TaskForm: React.FC<TaskFormProps> = ({ visible, onCancel, onSuccess, task 
     const handleSubmit = async (values: CreateTaskRequest) => {
         setLoading(true);
         try {
-            await taskService.saveTask(values);
+            // The ID field is disabled while editing (see below), but its value is
+            // also removed from the form so this always saves under the task's
+            // original id, never a modified one. Submitting a different id on an
+            // "edit" would create a brand-new task server-side (PUT upserts by id)
+            // rather than renaming the existing one, silently leaving an orphaned
+            // duplicate behind.
+            const payload = isEditing && task ? { ...values, id: task.id } : values;
+            await taskService.saveTask(payload);
             message.success(task ? 'Task updated successfully!' : 'Task created successfully!');
             onSuccess();
         } catch (error: any) {
@@ -56,10 +64,12 @@ const TaskForm: React.FC<TaskFormProps> = ({ visible, onCancel, onSuccess, task 
                         { required: true, message: 'Please enter task ID' },
                         { pattern: /^[a-zA-Z0-9_-]+$/, message: 'ID can only contain letters, numbers, hyphens, and underscores' }
                     ]}
+                    tooltip={isEditing ? "The ID can't be changed once a task is created." : undefined}
                 >
                     <Input
                         placeholder="Enter unique task ID"
                         aria-required="true"
+                        disabled={isEditing}
                     />
                 </Form.Item>
 

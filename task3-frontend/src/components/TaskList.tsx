@@ -1,8 +1,7 @@
-import { TaskExecution } from '../types/Task';
 import React from 'react';
 import { Table, Button, Space, Tag, message, Popconfirm, Tooltip } from 'antd';
 import { PlayCircleOutlined, DeleteOutlined, EditOutlined, HistoryOutlined } from '@ant-design/icons';
-import { Task } from '../types/Task';
+import { Task, TaskExecution } from '../types/Task';
 import { taskService } from '../services/api';
 
 interface TaskListProps {
@@ -19,7 +18,6 @@ const TaskList: React.FC<TaskListProps> = ({ tasks, loading, onEdit, onRefresh, 
     const handleExecute = async (taskId: string) => {
         setExecutingId(taskId);
         try {
-            // Remove the unused variable by not assigning it
             await taskService.executeTask(taskId);
             message.success('Task executed successfully!');
             onRefresh();
@@ -84,11 +82,11 @@ const TaskList: React.FC<TaskListProps> = ({ tasks, loading, onEdit, onRefresh, 
             title: 'Executions',
             dataIndex: 'taskExecutions',
             key: 'executions',
-            render: (executions: TaskExecution[]) => (
+            render: (executions: TaskExecution[], record: Task) => (
                 <Tag
                     color={executions.length > 0 ? 'blue' : 'default'}
                     style={{ cursor: executions.length > 0 ? 'pointer' : 'default' }}
-                    onClick={() => executions.length > 0 && onShowHistory(tasks.find(t => t.taskExecutions === executions)!)}
+                    onClick={() => executions.length > 0 && onShowHistory(record)}
                 >
                     {executions.length} runs
                 </Tag>
