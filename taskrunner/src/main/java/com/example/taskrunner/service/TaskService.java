@@ -75,6 +75,8 @@ public class TaskService {
                     .endMetadata()
                     .withNewSpec()
                     .withRestartPolicy("Never")
+                    // the command has no business calling the Kubernetes API
+                    .withAutomountServiceAccountToken(false)
                     .addNewContainer()
                     .withName("runner")
                     .withImage("alpine:3.18")

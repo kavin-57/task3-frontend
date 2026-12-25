@@ -35,9 +35,10 @@ A task document looks like:
 ## Command validation
 
 Only a small allowlist of harmless commands can be run at all --
-`echo, ls, pwd, cat, date, whoami, hostname, sleep, mkdir, touch, cd, find, grep`
+`echo, ls, pwd, cat, date, whoami, hostname, sleep, mkdir, touch, cd, grep`
 -- and the command must start with one of them with no shell
-chaining/redirection characters (`&& || ; | `  $( ) > <`) anywhere in it. A
+chaining, redirection or expansion characters (``& | ; ` $ ( ) > <``) or line
+breaks in it. A
 rejected command returns `400 Bad Request` with a message explaining why
 (e.g. `Command must start with one of: echo, ls, ...`).
 
@@ -61,7 +62,7 @@ which is a reasonable tradeoff for the short, simple commands this allowlist
 permits, but worth knowing if you intend to run anything long-running.
 
 Note that each run happens in a brand-new, isolated container with no mounted
-volumes or shared filesystem with the app itself -- it can't read this
+volumes, service account token or shared filesystem with the app itself -- it can't read this
 service's environment variables, MongoDB credentials, or the host/node
 filesystem.
 

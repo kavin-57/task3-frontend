@@ -32,13 +32,13 @@ public class CommandValidator {
     // appears in it somewhere.
     private static final Set<String> ALLOWED_FIRST_WORDS = Set.of(
             "echo", "ls", "pwd", "cat", "date", "whoami", "hostname",
-            "sleep", "mkdir", "touch", "cd", "find", "grep"
+            "sleep", "mkdir", "touch", "cd", "grep"
     );
 
     // Shell metacharacters that would let an otherwise-allowed command chain
     // into, redirect into, or substitute in something else.
     private static final List<String> SHELL_METACHARACTERS =
-            List.of("&&", "||", ";", "|", "`", "$(", ">", "<");
+            List.of("&", "|", ";", "`", "$", "(", ")", ">", "<");
 
     public static boolean isSafe(String command) {
         return getViolation(command) == null;
@@ -48,6 +48,12 @@ public class CommandValidator {
     public static String getViolation(String command) {
         if (command == null || command.trim().isEmpty()) {
             return "Command must not be empty";
+        }
+
+        // A line break separates commands just like ";" does. Surrounding
+        // whitespace (e.g. a trailing newline from a text box) is harmless.
+        if (command.strip().chars().anyMatch(c -> Character.isISOControl(c) && c != '\t')) {
+            return "Command must be a single line without control characters";
         }
 
         for (String meta : SHELL_METACHARACTERS) {
